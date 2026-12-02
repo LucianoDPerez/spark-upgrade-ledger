@@ -127,6 +127,73 @@ class ParaphrasedNegationFixtureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "negation inverted"):
             validate_draft(bad, source)
 
+    def test_spanish_deja_de_triggers_negation_guard(self):
+        source = parse_source("La funcion deja de funcionar en cortiq 0.8.67.")
+        bad = {
+            "items": [
+                _payload_item(
+                    "C1",
+                    "La funcion funciona",
+                    "motor",
+                    "deja de funcionar en cortiq 0.8.67",
+                    False,
+                )
+            ]
+        }
+        with self.assertRaisesRegex(ValidationError, "negation inverted"):
+            validate_draft(bad, source)
+
+    def test_no_longer_supported_triggers_guard(self):
+        source = parse_source("The old path is no longer supported in cortiq 0.8.67.")
+        bad = {
+            "items": [
+                _payload_item(
+                    "C1",
+                    "The old path works",
+                    "path",
+                    "is no longer supported in cortiq 0.8.67",
+                    False,
+                )
+            ]
+        }
+        with self.assertRaisesRegex(ValidationError, "negation inverted"):
+            validate_draft(bad, source)
+
+    def test_deprecated_but_still_supported_is_not_rejected(self):
+        source = parse_source(
+            "The feature is deprecated but remains supported in cortiq 0.8.67."
+        )
+        good = {
+            "items": [
+                _payload_item(
+                    "C1",
+                    "The feature remains supported",
+                    "motor",
+                    "is deprecated but remains supported in cortiq 0.8.67",
+                    False,
+                )
+            ]
+        }
+        outcome = validate_draft(good, source)
+        self.assertEqual(len(outcome.items), 1)
+
+    def test_negation_without_contrary_affirmation_is_accepted(self):
+        source = parse_source("The legacy path was removed in cortiq 0.8.67.")
+        good = {
+            "items": [
+                _payload_item(
+                    "C1",
+                    "Removes legacy path",
+                    "legacy path",
+                    "was removed in cortiq 0.8.67",
+                    True,
+                )
+            ]
+        }
+        outcome = validate_draft(good, source)
+        self.assertEqual(len(outcome.items), 1)
+        self.assertTrue(outcome.items[0].breaking)
+
     def test_audit_answer_keeps_breaking_inside_single_claim(self):
         source = SourceDocument(
             name="release_notes.txt",

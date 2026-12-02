@@ -30,6 +30,10 @@ _AFFIRM_RE = re.compile(
     r"|(支持|可用|启用|正常|兼容)",
     re.IGNORECASE,
 )
+_CONCESSION_RE = re.compile(
+    r"\b(but|although|though|however|remains|still|pero|aunque|aun|aún|sin\s+embargo)\b",
+    re.IGNORECASE,
+)
 _ID_RE = re.compile(r"^C\d{1,2}$")
 
 
@@ -119,7 +123,16 @@ def validate_draft(payload: dict, source: SourceDocument) -> ValidationOutcome:
             if number not in source_numbers:
                 raise ValidationError(f"Item {item_id}: invented number {number}.")
 
-        if _NEGATION_RE.search(quote) and _AFFIRM_RE.search(f"{title} {affects}"):
+        # Mixed source ("deprecated but remains supported"): the quote concedes
+        # with but/remains/still + affirm, so do not reject — defer to human.
+        # Plain "no longer supported" + "is supported" still rejects.
+        if (
+            _NEGATION_RE.search(quote)
+            and _AFFIRM_RE.search(f"{title} {affects}")
+            and not (
+                _CONCESSION_RE.search(quote) and _AFFIRM_RE.search(quote)
+            )
+        ):
             raise ValidationError(f"Item {item_id}: negation inverted in the summary.")
 
         items.append(
