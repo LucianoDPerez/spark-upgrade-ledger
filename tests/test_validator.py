@@ -110,7 +110,7 @@ class ValidateDraftTests(unittest.TestCase):
         second["title"] = "otra afirmacion"
         outcome = validate_draft({"items": [first, second]}, SOURCE_DOC)
         self.assertEqual(len(outcome.items), 1)
-        self.assertTrue(any("source line" in w for w in outcome.warnings))
+        self.assertTrue(any("duplicate" in w for w in outcome.warnings))
 
     def test_line_number_is_assigned_during_validation(self):
         outcome = validate_draft(payload(), SOURCE_DOC)

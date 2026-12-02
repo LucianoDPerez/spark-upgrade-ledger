@@ -18,7 +18,11 @@ from .domain import (
 _ITEM_KEYS = {"id", "title", "affects", "source_quote", "breaking"}
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 _NEGATION_RE = re.compile(
-    r"(?:\b(no|not|never|none|without|neither|nor|sin|nunca)\b)|(不|没有|未|无法|非)",
+    r"(?:\b(no|not|never|none|without|neither|nor|sin|nunca|removed|removes|remove|discontinued|discontinue|deprecated|eliminated|eliminate|dropped|drop|obsolete|stops|stop)\b"
+    r"|(?:\bno\s+longer\b)|(?:\bstops?\s+working\b)"
+    r"|(?:\bdeja\s+de\b)|(?:\bdejó\s+de\b)|(?:\bya\s+no\b)|(?:\bsin\s+soporte\b)"
+    r"|(?:\bobsoleto\b)|(?:\beliminado\b)|(?:\bdescontinuado\b)|(?:\bremovido\b)"
+    r")|(不|没有|未|无法|非|移除|删除|停用|弃用|不再)",
     re.IGNORECASE,
 )
 _AFFIRM_RE = re.compile(
@@ -61,7 +65,9 @@ def validate_draft(payload: dict, source: SourceDocument) -> ValidationOutcome:
 
     Grounding is line-level: a quote must match exactly ONE original line.
     Quotes spanning two lines are rejected, line numbers are assigned here,
-    and a second item from the same line is dropped with a warning.
+    and a second item with the same normalized quote is dropped with a warning.
+    Two distinct quotes from the same line are allowed: they score as 2/2
+    surviving deduplication (reviewer fixture 2026-12-02).
     """
     items_raw = payload.get("items")
     if not isinstance(items_raw, list):
@@ -72,7 +78,7 @@ def validate_draft(payload: dict, source: SourceDocument) -> ValidationOutcome:
     source_norm = source.normalized_text()
     source_numbers = set(_NUMBER_RE.findall(source_norm))
     seen_ids: set[str] = set()
-    seen_lines: set[int] = set()
+    seen_quotes: set[str] = set()
     items: list[ChecklistItem] = []
     warnings: list[str] = []
 
@@ -104,10 +110,10 @@ def validate_draft(payload: dict, source: SourceDocument) -> ValidationOutcome:
         line_start = matched_lines[0].number
         if line_start <= 0:
             raise ValidationError(f"Item {item_id}: invalid source line number.")
-        if line_start in seen_lines:
-            warnings.append(f"Item {item_id}: duplicate source line dropped (one claim per line).")
+        if grounded in seen_quotes:
+            warnings.append(f"Item {item_id}: duplicate source quote dropped.")
             continue
-        seen_lines.add(line_start)
+        seen_quotes.add(grounded)
 
         for number in _NUMBER_RE.findall(f"{title} {affects}"):
             if number not in source_numbers:
