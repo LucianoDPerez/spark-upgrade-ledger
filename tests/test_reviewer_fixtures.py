@@ -194,6 +194,26 @@ class ParaphrasedNegationFixtureTests(unittest.TestCase):
         self.assertEqual(len(outcome.items), 1)
         self.assertTrue(outcome.items[0].breaking)
 
+    def test_concession_does_not_neutralize_explicit_negation(self):
+        source = parse_source(
+            "The old path is no longer supported, but remains deprecated "
+            "in cortiq 0.8.67."
+        )
+        bad = {
+            "items": [
+                _payload_item(
+                    "C1",
+                    "The old path works",
+                    "path",
+                    "is no longer supported, but remains deprecated in cortiq 0.8.67",
+                    False,
+                )
+            ]
+        }
+        # remains + NEG (deprecated) is not a conceded affirm, so it rejects.
+        with self.assertRaisesRegex(ValidationError, "negation inverted"):
+            validate_draft(bad, source)
+
     def test_audit_answer_keeps_breaking_inside_single_claim(self):
         source = SourceDocument(
             name="release_notes.txt",

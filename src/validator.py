@@ -34,6 +34,16 @@ _CONCESSION_RE = re.compile(
     r"\b(but|although|though|however|remains|still|pero|aunque|aun|aún|sin\s+embargo)\b",
     re.IGNORECASE,
 )
+# Conceded affirm: remains/still/sigue/aún + affirm in a short window.
+# "but remains supported" defers to human; "but remains deprecated"
+# (remains + NEG) does NOT match and still rejects.
+_CONCEDED_AFFIRM_RE = re.compile(
+    r"\b(remains|still|continues?\s+to\s+be|sigue|a[úu]n)\b"
+    r".{0,30}?"
+    r"\b(soporta|soportado|supported|enabled|habilitado|disponible|available|funciona|funcionando|works)\b"
+    r"|(?:(?:仍|依然|仍然).{0,10}(?:支持|可用|启用|正常|兼容))",
+    re.IGNORECASE,
+)
 _ID_RE = re.compile(r"^C\d{1,2}$")
 
 
@@ -123,15 +133,14 @@ def validate_draft(payload: dict, source: SourceDocument) -> ValidationOutcome:
             if number not in source_numbers:
                 raise ValidationError(f"Item {item_id}: invented number {number}.")
 
-        # Mixed source ("deprecated but remains supported"): the quote concedes
-        # with but/remains/still + affirm, so do not reject — defer to human.
-        # Plain "no longer supported" + "is supported" still rejects.
+        # Mixed source ("deprecated but remains supported"): conceded affirm
+        # (remains/still/sigue/aún + affirm) defers to human.
+        # "but remains deprecated" (remains + NEG) does not match and rejects.
+        # Plain "no longer supported" + "works" still rejects.
         if (
             _NEGATION_RE.search(quote)
             and _AFFIRM_RE.search(f"{title} {affects}")
-            and not (
-                _CONCESSION_RE.search(quote) and _AFFIRM_RE.search(quote)
-            )
+            and not _CONCEDED_AFFIRM_RE.search(quote)
         ):
             raise ValidationError(f"Item {item_id}: negation inverted in the summary.")
 
