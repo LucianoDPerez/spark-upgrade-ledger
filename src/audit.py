@@ -32,7 +32,7 @@ def build_payload(result: ChecklistResult, source: SourceDocument) -> dict:
             }
         )
     answer = "\n".join(
-        f"{item.id}: {item.title} (affects {item.affects}; breaking={item.breaking}; "
+        f"{item.id}: {item.title} (affects {item.affects}, breaking={item.breaking}, "
         f"source line {item.line_start})"
         for item in result.items
     )
